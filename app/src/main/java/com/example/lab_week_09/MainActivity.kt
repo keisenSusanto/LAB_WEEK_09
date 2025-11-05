@@ -23,12 +23,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             LAB_WEEK_09Theme {
-                // ✅ Update sesuai instruksi step 6
+                //  Step 6: Surface penuh layar dengan background dari tema
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Langsung panggil Home() tanpa parameter apa pun
+                    //  Tidak perlu parameter, Home mengatur state-nya sendiri
                     Home()
                 }
             }
@@ -36,14 +36,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// ✅ Data class untuk model input user
+//  Model data
 data class Student(
     var name: String
 )
 
-// ✅ Parent composable yang mengatur semua state
+//  Composable utama (Parent)
 @Composable
 fun Home() {
+    // List data untuk menampung nama mahasiswa
     val listData = remember {
         mutableStateListOf(
             Student("Tanu"),
@@ -52,11 +53,13 @@ fun Home() {
         )
     }
 
+    // State input untuk menampung teks yang diketik user
     var inputField = remember { mutableStateOf(Student("")) }
 
+    // Pass state dan event handler ke HomeContent
     HomeContent(
-        listData,
-        inputField.value,
+        listData = listData,
+        inputField = inputField.value,
         onInputValueChange = { newValue ->
             inputField.value = inputField.value.copy(name = newValue)
         },
@@ -69,7 +72,7 @@ fun Home() {
     )
 }
 
-// ✅ Child composable untuk tampilan UI
+//  Child composable (UI layout)
 @Composable
 fun HomeContent(
     listData: SnapshotStateList<Student>,
@@ -78,6 +81,7 @@ fun HomeContent(
     onButtonClick: () -> Unit
 ) {
     LazyColumn {
+        //  item pertama: bagian input
         item {
             Column(
                 modifier = Modifier
@@ -85,21 +89,26 @@ fun HomeContent(
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = stringResource(id = R.string.enter_item))
+                //  Panggil OnBackgroundTitleText (judul input)
+                OnBackgroundTitleText(text = stringResource(id = R.string.enter_item))
+
+                //  Input field
                 TextField(
                     value = inputField.name,
                     onValueChange = { onInputValueChange(it) },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text
-                    )
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                 )
-                Button(onClick = { onButtonClick() }) {
-                    Text(text = stringResource(id = R.string.button_click))
+
+                //  Tombol utama (PrimaryTextButton)
+                PrimaryTextButton(
+                    text = stringResource(id = R.string.button_click)
+                ) {
+                    onButtonClick()
                 }
             }
         }
 
-        // Menampilkan data list
+        //  item berikutnya: daftar hasil input
         items(listData) { item ->
             Column(
                 modifier = Modifier
@@ -107,7 +116,8 @@ fun HomeContent(
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = item.name)
+                //  Tampilkan teks item di background (UI element custom)
+                OnBackgroundItemText(text = item.name)
             }
         }
     }
@@ -118,5 +128,47 @@ fun HomeContent(
 fun PreviewHome() {
     LAB_WEEK_09Theme {
         Home()
+    }
+}
+
+// -------------------------------
+// Custom UI Components
+// -------------------------------
+
+//  Judul teks di background
+@Composable
+fun OnBackgroundTitleText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(bottom = 12.dp)
+    )
+}
+
+//  Teks item di background
+@Composable
+fun OnBackgroundItemText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onBackground
+    )
+}
+
+//  Tombol utama dengan tampilan text button
+@Composable
+fun PrimaryTextButton(text: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth(0.5f), // tombol lebar 50%
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
