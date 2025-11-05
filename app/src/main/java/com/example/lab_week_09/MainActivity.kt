@@ -1,6 +1,7 @@
 package com.example.lab_week_09
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -12,76 +13,107 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.*
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.example.lab_week_09.ui.theme.LAB_WEEK_09Theme
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             LAB_WEEK_09Theme {
-                //  Step 6: Surface penuh layar dengan background dari tema
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    //  Tidak perlu parameter, Home mengatur state-nya sendiri
-                    Home()
+                    // ✅ Root Composable pakai Navigation
+                    val navController = rememberNavController()
+                    App(navController = navController)
                 }
             }
         }
     }
 }
 
-//  Model data
-data class Student(
-    var name: String
-)
+// ✅ Data model
+data class Student(var name: String)
 
-//  Composable utama (Parent)
+// ✅ Root composable untuk navigasi
 @Composable
-fun Home() {
-    // List data untuk menampung nama mahasiswa
-    val listData = remember {
-        mutableStateListOf(
-            Student("Tanu"),
-            Student("Tina"),
-            Student("Tono")
-        )
+fun App(navController: NavHostController) {
+    NavHost(
+        navController = navController,
+        startDestination = "home"
+    ) {
+        composable("home") {
+            Home { navController.navigate("resultContent/?listData=$it") }
+        }
+
+        composable(
+            "resultContent/?listData={listData}",
+            arguments = listOf(navArgument("listData") {
+                type = NavType.StringType
+            })
+        ) {
+            ResultContent(it.arguments?.getString("listData").orEmpty())
+        }
     }
+}
 
-    // State input untuk menampung teks yang diketik user
-    var inputField = remember { mutableStateOf(Student("")) }
+// ✅ Home composable dengan parameter navigasi
+@Composable
+fun Home(navigateFromHomeToResult: (String) -> Unit) {
+    val listData = remember {
+        mutableStateListOf(Student("Tanu"), Student("Tina"), Student("Tono"))
+    }
+    var inputField by remember { mutableStateOf(Student("")) }
 
-    // Pass state dan event handler ke HomeContent
     HomeContent(
         listData = listData,
-        inputField = inputField.value,
+        inputField = inputField,
         onInputValueChange = { newValue ->
-            inputField.value = inputField.value.copy(name = newValue)
+            inputField = inputField.copy(name = newValue)
         },
         onButtonClick = {
-            if (inputField.value.name.isNotBlank()) {
-                listData.add(inputField.value)
-                inputField.value = Student("") // reset input
+            // ✅ FIX 1: Cegah input kosong
+            if (inputField.name.isNotBlank()) {
+                listData.add(inputField)
+                inputField = Student("")
             }
+        },
+        navigateFromHomeToResult = {
+            // ✅ BONUS: ubah list ke JSON pakai Moshi
+            val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+            val type = Types.newParameterizedType(List::class.java, Student::class.java)
+            val adapter = moshi.adapter<List<Student>>(type)
+            val json = adapter.toJson(listData)
+            navigateFromHomeToResult(json)
         }
     )
 }
 
-//  Child composable (UI layout)
+// ✅ Home Content (UI)
 @Composable
 fun HomeContent(
     listData: SnapshotStateList<Student>,
     inputField: Student,
     onInputValueChange: (String) -> Unit,
-    onButtonClick: () -> Unit
+    onButtonClick: () -> Unit,
+    navigateFromHomeToResult: () -> Unit
 ) {
+    val context = LocalContext.current
+
     LazyColumn {
-        //  item pertama: bagian input
         item {
             Column(
                 modifier = Modifier
@@ -89,26 +121,37 @@ fun HomeContent(
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                //  Panggil OnBackgroundTitleText (judul input)
                 OnBackgroundTitleText(text = stringResource(id = R.string.enter_item))
 
-                //  Input field
                 TextField(
                     value = inputField.name,
                     onValueChange = { onInputValueChange(it) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                 )
 
-                //  Tombol utama (PrimaryTextButton)
-                PrimaryTextButton(
-                    text = stringResource(id = R.string.button_click)
+                // ✅ Dua tombol: tambah item & navigasi ke result
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    onButtonClick()
+                    PrimaryTextButton(
+                        text = stringResource(id = R.string.button_click)
+                    ) {
+                        if (inputField.name.isNotBlank()) {
+                            onButtonClick()
+                        } else {
+                            Toast.makeText(context, "Please enter a name first", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    PrimaryTextButton(
+                        text = stringResource(id = R.string.button_navigate)
+                    ) { navigateFromHomeToResult() }
                 }
             }
         }
 
-        //  item berikutnya: daftar hasil input
+        // ✅ List hasil input
         items(listData) { item ->
             Column(
                 modifier = Modifier
@@ -116,8 +159,36 @@ fun HomeContent(
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                //  Tampilkan teks item di background (UI element custom)
                 OnBackgroundItemText(text = item.name)
+            }
+        }
+    }
+}
+
+// ✅ Result Content composable
+@Composable
+fun ResultContent(listData: String) {
+    // ✅ BONUS: Parse JSON ke List pakai Moshi
+    val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+    val type = Types.newParameterizedType(List::class.java, Student::class.java)
+    val adapter = moshi.adapter<List<Student>>(type)
+
+    val students = try {
+        adapter.fromJson(listData) ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    Column(
+        modifier = Modifier
+            .padding(16.dp)
+            .fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        OnBackgroundTitleText(text = "Submitted Names:")
+        LazyColumn {
+            items(students) { student ->
+                OnBackgroundItemText(text = student.name)
             }
         }
     }
@@ -127,15 +198,13 @@ fun HomeContent(
 @Composable
 fun PreviewHome() {
     LAB_WEEK_09Theme {
-        Home()
+        Home {}
     }
 }
 
 // -------------------------------
 // Custom UI Components
 // -------------------------------
-
-//  Judul teks di background
 @Composable
 fun OnBackgroundTitleText(text: String) {
     Text(
@@ -146,7 +215,6 @@ fun OnBackgroundTitleText(text: String) {
     )
 }
 
-//  Teks item di background
 @Composable
 fun OnBackgroundItemText(text: String) {
     Text(
@@ -156,19 +224,15 @@ fun OnBackgroundItemText(text: String) {
     )
 }
 
-//  Tombol utama dengan tampilan text button
 @Composable
 fun PrimaryTextButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth(0.5f), // tombol lebar 50%
+            .padding(4.dp)
+            .fillMaxWidth(0.4f),
         shape = MaterialTheme.shapes.medium
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge
-        )
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
 }
