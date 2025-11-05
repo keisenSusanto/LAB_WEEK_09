@@ -8,7 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,27 +23,61 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             LAB_WEEK_09Theme {
-                // Surface utama sebagai background
+                // ✅ Update sesuai instruksi step 6
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // ✅ Tambahkan list di dalam Surface
-                    val list = listOf("Tanu", "Tina", "Tono")
-
-                    // ✅ Panggil composable Home dengan parameter list
-                    Home(list)
+                    // Langsung panggil Home() tanpa parameter apa pun
+                    Home()
                 }
             }
         }
     }
 }
 
+// ✅ Data class untuk model input user
+data class Student(
+    var name: String
+)
+
+// ✅ Parent composable yang mengatur semua state
 @Composable
-fun Home(items: List<String>) {
-    // LazyColumn untuk menampilkan daftar item
+fun Home() {
+    val listData = remember {
+        mutableStateListOf(
+            Student("Tanu"),
+            Student("Tina"),
+            Student("Tono")
+        )
+    }
+
+    var inputField = remember { mutableStateOf(Student("")) }
+
+    HomeContent(
+        listData,
+        inputField.value,
+        onInputValueChange = { newValue ->
+            inputField.value = inputField.value.copy(name = newValue)
+        },
+        onButtonClick = {
+            if (inputField.value.name.isNotBlank()) {
+                listData.add(inputField.value)
+                inputField.value = Student("") // reset input
+            }
+        }
+    )
+}
+
+// ✅ Child composable untuk tampilan UI
+@Composable
+fun HomeContent(
+    listData: SnapshotStateList<Student>,
+    inputField: Student,
+    onInputValueChange: (String) -> Unit,
+    onButtonClick: () -> Unit
+) {
     LazyColumn {
-        // Bagian input dan tombol
         item {
             Column(
                 modifier = Modifier
@@ -52,37 +87,36 @@ fun Home(items: List<String>) {
             ) {
                 Text(text = stringResource(id = R.string.enter_item))
                 TextField(
-                    value = "",
-                    onValueChange = { },
+                    value = inputField.name,
+                    onValueChange = { onInputValueChange(it) },
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number
+                        keyboardType = KeyboardType.Text
                     )
                 )
-                Button(onClick = { }) {
+                Button(onClick = { onButtonClick() }) {
                     Text(text = stringResource(id = R.string.button_click))
                 }
             }
         }
 
-        // Bagian daftar item
-        items(items) { item ->
+        // Menampilkan data list
+        items(listData) { item ->
             Column(
                 modifier = Modifier
                     .padding(vertical = 4.dp)
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = item)
+                Text(text = item.name)
             }
         }
     }
 }
 
-// Preview khusus untuk Home()
 @Preview(showBackground = true)
 @Composable
 fun PreviewHome() {
     LAB_WEEK_09Theme {
-        Home(listOf("Tanu", "Tina", "Tono"))
+        Home()
     }
 }
